@@ -23,7 +23,8 @@ def srgb(h):
     h = h.lstrip('#'); c = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
 M = dict(
-    paint=mat('paint_body', srgb('ff6600'), 0.25, 0.25, 1.0),
+    paint=mat('paint_body', srgb('1d4f9e'), 0.25, 0.25, 1.0),
+    white=mat('decal_white', srgb('f2f2f2'), 0.0, 0.35, 0.6),
     frame=mat('frame_orange', srgb('ff5a00'), 0.3, 0.35, 0.6),
     trim=mat('trim_black', srgb('141414'), 0.1, 0.45),
     matte=mat('trim_matte', srgb('0c0c0c'), 0.0, 0.8),
@@ -31,13 +32,14 @@ M = dict(
     alu=mat('alu_dark', srgb('2e2f31'), 0.85, 0.35),
     silver=mat('alu_silver', srgb('a8abaf'), 1.0, 0.28),
     chrome=mat('chrome', srgb('d8d8d8'), 1.0, 0.08),
-    gold=mat('fork_gold', srgb('c8962a'), 1.0, 0.22),
+    gold=mat('fork_black', srgb('1a1a1a'), 0.8, 0.25),
+    decal=mat('decal_orange', srgb('ff5f00'), 0.1, 0.35, 0.8),
     rim=mat('rim_orange', srgb('ff6a10'), 0.4, 0.3, 0.5),
     disc=mat('brake_disc', srgb('9c9ea2'), 1.0, 0.32),
     seat=mat('seat', srgb('161616'), 0.0, 0.85),
     led=mat('led_white', srgb('ffffff'), 0, 0.1, 0, srgb('dff0ff'), 6.0),
     tail=mat('led_red', srgb('550000'), 0, 0.2, 0, srgb('ff1a1a'), 5.0),
-    screen=mat('tft_screen', srgb('050505'), 0.2, 0.1, 0, srgb('ff6a1a'), 0.6),
+    screen=mat('tft_screen', srgb('050505'), 0.2, 0.1, 0, srgb('ff6a1a'), 0.15),
     glass=mat('lens_dark', srgb('080808'), 0.0, 0.05, 1.0),
 )
 
@@ -106,8 +108,9 @@ def box(name, loc, size, m, rot=(0, 0, 0), bevel=0.004):
 # ---------- wheels ----------
 def wheel(x, front):
     c = (x, 0, 0.33)
-    torus(f'tyre_{front}', c, 0.272, 0.066 if front else 0.074, M['rubber'], maj=72, mn=24)
-    torus(f'rim_{front}', c, 0.218, 0.016, M['rim'], maj=64, mn=12)
+    torus(f'tyre_{front}', c, 0.268, 0.07 if front else 0.084, M['rubber'], maj=72, mn=24)
+    torus(f'rim_{front}', c, 0.212, 0.024, M['rim'], maj=64, mn=12)
+    o = torus(f'rim_band_{front}', c, 0.2, 0.012, M['rim'], maj=64, mn=10); o.scale = (1, 1, 5.5)  # wide orange rim band
     cyl(f'hub_{front}', c, 0.055, 0.15, M['alu'])
     for i in range(5):  # split five-spoke cast wheel
         a = 2 * math.pi * i / 5
@@ -115,7 +118,7 @@ def wheel(x, front):
             aa = a + off
             p0 = Vector((x + 0.05 * math.cos(a), 0, 0.33 + 0.05 * math.sin(a)))
             p1 = Vector((x + 0.212 * math.cos(aa), 0, 0.33 + 0.212 * math.sin(aa)))
-            tube(f'spoke_{front}_{i}_{off}', p0, p1, 0.011, M['rim'], verts=8)
+            tube(f'spoke_{front}_{i}_{off}', p0, p1, 0.017, M['rim'], verts=10)
     # brake disc(s): front 320 mm (r .16), rear 240 mm (r .12)
     r = 0.16 if front else 0.12
     for side in ((-0.075,) if front else (0.075,)):
@@ -143,12 +146,16 @@ for y in (-1, 1):
     tube(f'mirror_stem_{y}', (0.46, 0.27 * y, 1.08), (0.42, 0.33 * y, 1.22), 0.007, M['trim'], verts=8)
     hull(f'mirror_{y}', [(0.40, 0.30*y, 1.21), (0.44, 0.30*y, 1.21), (0.44, 0.42*y, 1.23), (0.40, 0.42*y, 1.23),
                          (0.40, 0.30*y, 1.26), (0.44, 0.30*y, 1.26), (0.44, 0.42*y, 1.25), (0.40, 0.42*y, 1.25)], M['trim'], sub=1)
-# headlight mask: angular split design, original geometry
-sym_hull('headlight_mask', 0.58, 0.74, 0.10, 0.08, 0.075, 0.05, 0.80, 1.0, 0.82, 0.96, M['trim'], sub=1, bevel=0.01)
-for y in (-0.035, 0.035):
-    hull(f'led_{y}', [(0.735, y-0.012, 0.84), (0.75, y-0.012, 0.85), (0.75, y+0.012, 0.85), (0.735, y+0.012, 0.84),
-                      (0.725, y-0.012, 0.95), (0.74, y-0.012, 0.95), (0.74, y+0.012, 0.95), (0.725, y+0.012, 0.95)], M['led'], sub=0)
-box('drl_bar', (0.745, 0, 0.9), (0.008, 0.11, 0.012), M['led'], bevel=0)
+# headlight: vertical oval lamp, LED outline, dark surround and small visor (stylised, no badges)
+sym_hull('headlight_shell', 0.56, 0.7, 0.1, 0.08, 0.085, 0.07, 0.78, 1.02, 0.8, 0.99, M['trim'], sub=2)
+hull('headlight_lens', [(0.7, -0.042, 0.83), (0.728, -0.036, 0.84), (0.728, 0.036, 0.84), (0.7, 0.042, 0.83),
+                        (0.69, -0.04, 0.97), (0.716, -0.034, 0.96), (0.716, 0.034, 0.96), (0.69, 0.04, 0.97)], M['glass'], sub=1)
+box('lamp_core', (0.727, 0, 0.9), (0.006, 0.05, 0.08), M['led'], rot=(0, -0.08, 0), bevel=0)
+for y in (-1, 1):   # slim vertical DRL strips framing the lamp
+    hull(f'drl_{y}', [(0.705, 0.05*y, 0.8), (0.722, 0.046*y, 0.81), (0.722, 0.054*y, 0.81), (0.705, 0.058*y, 0.8),
+                      (0.69, 0.05*y, 0.99), (0.707, 0.046*y, 0.985), (0.707, 0.054*y, 0.985), (0.69, 0.058*y, 0.99)], M['led'], sub=0, smooth=False)
+hull('visor', [(0.62, -0.075, 1.0), (0.7, -0.065, 0.98), (0.7, 0.065, 0.98), (0.62, 0.075, 1.0),
+               (0.6, -0.07, 1.06), (0.66, -0.06, 1.07), (0.66, 0.06, 1.07), (0.6, 0.07, 1.06)], M['glass'], sub=1)
 box('tft', (0.5, 0, 1.1), (0.02, 0.13, 0.085), M['trim'], rot=(0, -0.45, 0))
 box('tft_screen', (0.51, 0, 1.104), (0.004, 0.115, 0.07), M['screen'], rot=(0, -0.45, 0), bevel=0)
 hull('fender_f', [(0.62, -0.075, 0.6), (0.9, -0.075, 0.57), (0.9, 0.075, 0.57), (0.62, 0.075, 0.6),
@@ -160,14 +167,14 @@ FR = [((0.5, 0.92), (0.06, 0.84)), ((0.5, 0.92), (0.12, 0.57)), ((0.06, 0.84), (
 for k, ((ax, az), (bx, bz)) in enumerate(FR):
     for y in (-0.11, 0.11):
         ya = y * (0.55 if ax > 0.45 else 1); yb = y * (0.55 if bx > 0.45 else 1)
-        tube(f'frame_{k}_{y}', (ax, ya, az), (bx, yb, bz), 0.017, M['frame'])
+        tube(f'frame_{k}_{y}', (ax, ya, az), (bx, yb, bz), 0.021, M['frame'])
 tube('steering_head', (0.53, 0, 0.84), (0.47, 0, 1.0), 0.04, M['frame'])
 for y in (-0.09, 0.09):   # white/silver subframe
-    tube(f'sub_top_{y}', (-0.28, y, 0.8), (-0.78, y * 0.7, 0.9), 0.014, M['silver'])
+    tube(f'sub_top_{y}', (-0.28, y, 0.8), (-0.8, y * 0.6, 0.95), 0.014, M['silver'])
     tube(f'sub_low_{y}', (-0.16, y, 0.52), (-0.66, y * 0.75, 0.88), 0.013, M['silver'])
 
 # ---------- engine ----------
-sym_hull('crankcase', -0.18, 0.22, 0.12, 0.13, 0.12, 0.13, 0.33, 0.6, 0.3, 0.56, M['alu'], sub=1, bevel=0.012)
+sym_hull('crankcase', -0.18, 0.22, 0.12, 0.13, 0.12, 0.13, 0.33, 0.6, 0.3, 0.56, M['trim'], sub=1, bevel=0.012)
 hull('cylinder', [(0.06, -0.1, 0.55), (0.24, -0.1, 0.52), (0.24, 0.1, 0.52), (0.06, 0.1, 0.55),
                   (0.15, -0.1, 0.78), (0.32, -0.1, 0.74), (0.32, 0.1, 0.74), (0.15, 0.1, 0.78)], M['alu'], sub=0, bevel=0.01, smooth=False)
 for i in range(6):   # cooling fins
@@ -181,17 +188,22 @@ sym_hull('radiator', 0.33, 0.39, 0.14, 0.14, 0.14, 0.14, 0.5, 0.78, 0.52, 0.8, M
 sym_hull('belly_pan', -0.1, 0.3, 0.1, 0.12, 0.08, 0.11, 0.25, 0.32, 0.26, 0.31, M['trim'], sub=1)
 
 # ---------- bodywork ----------
-sym_hull('tank', -0.06, 0.46, 0.15, 0.1, 0.17, 0.12, 0.8, 1.0, 0.84, 1.08, M['paint'], sub=2)
-sym_hull('tank_cover', -0.03, 0.4, 0.085, 0.06, 0.1, 0.07, 1.0, 1.035, 1.06, 1.09, M['trim'], sub=1)
-for y in (-1, 1):   # angular side shrouds with accent panel
-    hull(f'shroud_{y}', [(0.22, 0.15*y, 0.62), (0.56, 0.12*y, 0.74), (0.56, 0.17*y, 0.74), (0.22, 0.2*y, 0.62),
-                         (0.18, 0.15*y, 0.92), (0.5, 0.11*y, 0.98), (0.5, 0.16*y, 0.98), (0.18, 0.2*y, 0.92)], M['paint'], sub=0, bevel=0.012, smooth=False)
-    hull(f'shroud_accent_{y}', [(0.27, 0.201*y, 0.66), (0.5, 0.168*y, 0.75), (0.5, 0.172*y, 0.75), (0.27, 0.205*y, 0.66),
-                                (0.25, 0.201*y, 0.72), (0.47, 0.168*y, 0.82), (0.47, 0.172*y, 0.82), (0.25, 0.205*y, 0.72)], M['trim'], sub=0, smooth=False)
+sym_hull('tank', -0.08, 0.46, 0.15, 0.11, 0.18, 0.13, 0.8, 1.03, 0.84, 1.12, M['paint'], sub=2)
+sym_hull('tank_cover', -0.04, 0.4, 0.085, 0.06, 0.1, 0.07, 1.03, 1.065, 1.1, 1.13, M['trim'], sub=1)
+for y in (-1, 1):   # large angular side shrouds sweeping forward/down over the radiator, with orange graphic panels
+    hull(f'shroud_{y}', [(0.4, 0.16*y, 0.6), (0.64, 0.135*y, 0.62), (0.64, 0.175*y, 0.62), (0.4, 0.2*y, 0.6),
+                         (0.14, 0.16*y, 0.97), (0.56, 0.12*y, 1.03), (0.56, 0.165*y, 1.03), (0.14, 0.205*y, 0.97)], M['paint'], sub=0, bevel=0.014, smooth=False)
+    hull(f'graphic_a_{y}', [(0.42, 0.2045*y, 0.66), (0.62, 0.1795*y, 0.66), (0.62, 0.1825*y, 0.66), (0.42, 0.2075*y, 0.66),
+                            (0.3, 0.2085*y, 0.8), (0.52, 0.1835*y, 0.84), (0.52, 0.1865*y, 0.84), (0.3, 0.2115*y, 0.8)], M['decal'], sub=0, smooth=False)
+    hull(f'graphic_b_{y}', [(0.24, 0.2105*y, 0.87), (0.5, 0.1735*y, 0.93), (0.5, 0.1765*y, 0.93), (0.24, 0.2135*y, 0.87),
+                            (0.2, 0.2105*y, 0.91), (0.48, 0.1735*y, 0.97), (0.48, 0.1765*y, 0.97), (0.2, 0.2135*y, 0.91)], M['white'], sub=0, smooth=False)
+    hull(f'rad_scoop_{y}', [(0.4, 0.17*y, 0.52), (0.62, 0.15*y, 0.56), (0.62, 0.19*y, 0.56), (0.4, 0.21*y, 0.52),
+                            (0.38, 0.17*y, 0.62), (0.62, 0.15*y, 0.62), (0.62, 0.19*y, 0.62), (0.38, 0.21*y, 0.62)], M['trim'], sub=0, bevel=0.008, smooth=False)
 sym_hull('seat_rider', -0.52, -0.04, 0.12, 0.11, 0.14, 0.12, 0.86, 0.92, 0.84, 0.9, M['seat'], sub=2)
-sym_hull('seat_pillion', -0.82, -0.5, 0.07, 0.06, 0.1, 0.09, 0.94, 0.99, 0.9, 0.95, M['seat'], sub=2)
-sym_hull('tail', -0.92, -0.42, 0.05, 0.04, 0.12, 0.11, 0.9, 0.97, 0.8, 0.9, M['paint'], sub=1, bevel=0.008)
-box('tail_led', (-0.925, 0, 0.94), (0.01, 0.07, 0.018), M['tail'], bevel=0)
+sym_hull('seat_pillion', -0.84, -0.5, 0.07, 0.06, 0.1, 0.09, 0.99, 1.04, 0.91, 0.97, M['seat'], sub=2)
+sym_hull('tail', -0.95, -0.42, 0.045, 0.035, 0.12, 0.11, 0.96, 1.02, 0.8, 0.9, M['paint'], sub=1, bevel=0.008)
+for y in (-1, 1): hull(f'tail_graphic_{y}', [(-0.9, 0.05*y, 0.95), (-0.5, 0.116*y, 0.83), (-0.5, 0.119*y, 0.83), (-0.9, 0.053*y, 0.95), (-0.9, 0.05*y, 0.975), (-0.5, 0.116*y, 0.86), (-0.5, 0.119*y, 0.86), (-0.9, 0.053*y, 0.975)], M['decal'], sub=0, smooth=False)
+box('tail_led', (-0.955, 0, 0.99), (0.01, 0.06, 0.018), M['tail'], bevel=0)
 tube('plate_arm', (-0.8, 0, 0.86), (-0.96, 0, 0.62), 0.012, M['trim'])
 box('plate', (-0.97, 0, 0.58), (0.008, 0.17, 0.1), M['silver'], rot=(0, 0.25, 0))
 for y in (-1, 1):
@@ -214,10 +226,10 @@ tube('chain_top', (-0.12, 0.15, 0.465), (-0.7, 0.15, 0.445), 0.008, M['alu'], ve
 tube('chain_bot', (-0.12, 0.15, 0.375), (-0.7, 0.15, 0.215), 0.008, M['alu'], verts=8)
 tube('header', (0.27, -0.06, 0.6), (0.3, -0.1, 0.34), 0.028, M['silver'])
 tube('header2', (0.3, -0.1, 0.34), (0.0, -0.16, 0.26), 0.028, M['silver'])
-tube('header3', (0.0, -0.16, 0.26), (-0.22, -0.17, 0.3), 0.03, M['silver'])
-sym_hull('muffler', -0.5, -0.2, 0.05, 0.05, 0.065, 0.06, 0.26, 0.38, 0.24, 0.36, M['alu'], sub=1, bevel=0.01)
+tube('header3', (0.0, -0.16, 0.26), (-0.18, -0.19, 0.24), 0.03, M['silver'])
+sym_hull('muffler', -0.46, -0.16, 0.05, 0.045, 0.06, 0.055, 0.2, 0.32, 0.17, 0.29, M['trim'], sub=1, bevel=0.01)
 for o in objs[-1:]: o.location.y = -0.2
-cyl('muffler_tip', (-0.505, -0.2, 0.32), 0.03, 0.03, M['chrome'], axis='X')
+cyl('muffler_tip', (-0.465, -0.2, 0.26), 0.028, 0.03, M['chrome'], axis='X')
 for y in (-1, 1):
     tube(f'peg_{y}', (-0.08, 0.13 * y, 0.38), (-0.08, 0.25 * y, 0.38), 0.014, M['silver'])
     tube(f'peg_p_{y}', (-0.4, 0.12 * y, 0.5), (-0.4, 0.22 * y, 0.5), 0.011, M['silver'])
