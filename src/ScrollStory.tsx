@@ -10,11 +10,13 @@ import { BIKES } from './data'
 const duke = BIKES.find(b => b.slug === '390-duke')!
 type V3 = [number, number, number]
 const CH: { pos: V3; look: V3; eyebrow: string; title: string; text: string }[] = [
-  { pos: [3.4, 1.4, 3.2], look: [0, -0.05, 0], eyebrow: 'Anatomy', title: 'Inside the 390 Duke', text: 'Scroll to move around the machine.' },
-  { pos: [0.9, 0.05, 1.7], look: [0.05, -0.15, 0], eyebrow: '01 · Engine', title: duke.cc, text: `${duke.power} · ${duke.torque}` },
-  { pos: [2.1, 0.45, 1.3], look: [0.62, 0.0, 0], eyebrow: '02 · Suspension', title: 'WP APEX', text: duke.suspension },
-  { pos: [1.75, -0.05, 1.2], look: [0.72, -0.29, 0.05], eyebrow: '03 · Brakes', title: '320 mm disc', text: duke.brakes },
-  { pos: [1.5, 1.25, 0.55], look: [0.5, 0.45, 0], eyebrow: '04 · Electronics', title: '5" TFT', text: duke.electronics.join(' · ') },
+  { pos: [1.35, 0.32, 0.3], look: [0.66, 0.24, 0], eyebrow: '01 · Front reveal', title: 'Ready to race', text: 'The 2026 390 Duke. Scroll to reveal the machine.' },
+  { pos: [0, 0.15, 3.7], look: [0, -0.05, 0], eyebrow: '02 · Side profile', title: 'KTM 390 Duke', text: `${duke.cc} · ${duke.power.split(' @')[0]} · ${duke.torque.split(' @')[0]}` },
+  { pos: [0.9, 0.05, 1.7], look: [0.05, -0.15, 0], eyebrow: '03 · Engine', title: duke.cc, text: `${duke.power} · ${duke.torque} · ${duke.gearbox}` },
+  { pos: [2.1, 0.45, 1.3], look: [0.62, 0.0, 0], eyebrow: '04 · Front suspension', title: 'WP APEX', text: `${duke.suspension} · ${duke.brakes}` },
+  { pos: [-2.0, 0.25, 1.5], look: [-0.5, -0.25, 0], eyebrow: '05 · Rear section', title: 'Built to grip', text: 'WP APEX monoshock, 240 mm rear disc and an underslung exhaust.' },
+  { pos: [0.05, 3.7, 0.45], look: [0, -0.2, 0], eyebrow: '06 · Top view', title: 'Compact. Aggressive.', text: `Tank ${duke.tank} · seat height ${duke.seat}` },
+  { pos: [2.8, 1.0, 2.6], look: [0, -0.05, 0], eyebrow: '07 · The machine', title: 'Your move', text: duke.electronics.join(' · ') },
 ]
 
 function Rig({ p }: { p: React.RefObject<number> }) {
@@ -50,11 +52,11 @@ export default function ScrollStory() {
   return <section ref={root} className="story" aria-label="3D tour of the 390 Duke">
     <Canvas shadows dpr={[1, 1.75]} camera={{ position: CH[0].pos, fov: 35 }}>
       <color attach="background" args={['#080808']} /><fog attach="fog" args={['#080808', 5, 11]} />
-      <StudioLights /><BikeStage paint="#4a4f55" /><Rig p={p} />
+      <StudioLights /><BikeStage paint="#4a4f55" slug="390-duke" /><Rig p={p} />
     </Canvas>
     <div className="story-copy">{CH.map((c, n) => <div key={n} className={'chap' + (n === i ? ' on' : '')} aria-hidden={n !== i}>
       <p className="eyebrow">{c.eyebrow}</p><h2>{c.title}</h2><p>{c.text}</p>
-      {n === CH.length - 1 && <Link className="btn sm" to="/motorcycles/390-duke" tabIndex={n === i ? 0 : -1}>Full 390 Duke specs</Link>}
+      {n === CH.length - 1 && <div className="row"><Link className="btn sm" to="/motorcycles/390-duke" tabIndex={n === i ? 0 : -1}>Explore the motorcycle</Link><Link className="btn sm ghost" to="/test-ride?model=390-duke" tabIndex={n === i ? 0 : -1}>Book your test ride</Link></div>}
     </div>)}</div>
     <ol className="story-dots" aria-hidden>{CH.map((_, n) => <li key={n} className={n <= i ? 'on' : ''} />)}</ol>
     <p className="story-note">Stylised 3D study · figures from ktm.com/en-in</p>

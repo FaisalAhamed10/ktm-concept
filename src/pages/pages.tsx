@@ -11,7 +11,11 @@ function Story3D() {
   const ph = <section className="story"><img className="sr-img" src={IMG.engine} alt="KTM 390 Duke engine" /></section>
   return <div ref={ref}>{inView && hasGL() ? <Suspense fallback={ph}><ScrollStory /></Suspense> : ph}</div>
 }
-const hasGL = () => { try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false } }
+let glOk: boolean | undefined // checked once; the probe context is released so it doesn't count against the browser's WebGL limit
+const hasGL = () => {
+  if (glOk === undefined) { try { const gl = document.createElement('canvas').getContext('webgl2'); glOk = !!gl; gl?.getExtension('WEBGL_lose_context')?.loseContext() } catch { glOk = false } }
+  return glOk
+}
 function Stage({ b }: { b: Bike }) {
   const { ref, inView } = useInView({ triggerOnce: true, rootMargin: '400px' })
   const photo = <img src={b.img} alt={b.name} className="sr-img" />

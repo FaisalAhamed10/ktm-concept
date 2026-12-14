@@ -1,17 +1,20 @@
-// Usage: npm run model            -> picks the first .fbx/.gltf/.glb in public/models (other than bike.glb)
-//        npm run model -- path\to\file.fbx
-// Produces public/models/bike.glb: FBX converted with FBX2glTF, then optimised with glTF-Transform
+// Usage: npm run model -- <slug> [path\to\file.fbx]   e.g.  npm run model -- 390-duke
+//   With no file, picks the first .fbx/.gltf/.glb in public/models/<slug>/ (other than motorcycle.glb).
+// Produces public/models/<slug>/motorcycle.glb: FBX converted with FBX2glTF, then optimised with glTF-Transform
 // (meshopt geometry compression, WebP textures capped at 2048px).
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join, extname, resolve } from 'node:path'
 import { createRequire } from 'node:module'
 
-const dir = resolve('public/models'), out = join(dir, 'bike.glb'), tmp = join(dir, '_converted.glb')
-let src = process.argv[2] && resolve(process.argv[2])
+const slug = process.argv[2]
+if (!slug) { console.error('Usage: npm run model -- <slug> [file]   (slugs: see src/modelManifest.ts)'); process.exit(1) }
+const dir = resolve('public/models', slug), out = join(dir, 'motorcycle.glb'), tmp = join(dir, '_converted.glb')
+mkdirSync(dir, { recursive: true })
+let src = process.argv[3] && resolve(process.argv[3])
 if (!src) {
-  const f = readdirSync(dir).find(n => /\.(fbx|gltf|glb)$/i.test(n) && n !== 'bike.glb' && !n.startsWith('_'))
-  if (!f) { console.error('No .fbx/.gltf/.glb found in public/models. Put the model there or pass its path.'); process.exit(1) }
+  const f = readdirSync(dir).find(n => /\.(fbx|gltf|glb)$/i.test(n) && n !== 'motorcycle.glb' && !n.startsWith('_'))
+  if (!f) { console.error('No .fbx/.gltf/.glb found in public/models/' + slug + '. Put the model there or pass its path.'); process.exit(1) }
   src = join(dir, f)
 }
 if (!existsSync(src)) { console.error('Not found: ' + src); process.exit(1) }
@@ -26,4 +29,4 @@ if (extname(src).toLowerCase() === '.fbx') {
 console.log('Optimising…')
 run('npx', ['gltf-transform', 'optimize', input, out, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '2048'])
 if (existsSync(tmp)) rmSync(tmp)
-console.log(`Done: public/models/bike.glb (${(statSync(out).size / 1048576).toFixed(1)} MB)`)
+console.log(`Done: public/models/${slug}/motorcycle.glb (${(statSync(out).size / 1048576).toFixed(1)} MB)`)

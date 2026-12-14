@@ -2,10 +2,10 @@
 // It is not a replica of any specific model: specs shown in hotspots come from data.ts.
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, ContactShadows, Environment, Lightformer, RoundedBox, useGLTF } from '@react-three/drei'
+import { OrbitControls, ContactShadows, Environment, Lightformer, RoundedBox, useGLTF, MeshReflectorMaterial } from '@react-three/drei'
 import { Vector3, Quaternion, Box3, type Group, type Mesh, type MeshStandardMaterial } from 'three'
 import type { OrbitControls as OC } from 'three-stdlib'
-import { RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
+import { RotateCw, ZoomIn, ZoomOut, Maximize, RotateCcw } from 'lucide-react'
 import type { Bike } from './data'
 
 type V3 = [number, number, number]
@@ -103,19 +103,20 @@ export function Bike3D({ paint }: { paint: string }) {
   </group>
 }
 
-// Real model slot: drop a licensed motorcycle at public/models/bike.glb and it replaces the procedural bike.
-const MODEL_URL = import.meta.env.BASE_URL + 'models/bike.glb'
-let modelCheck: Promise<boolean> | null = null
-function useRealModel() {
+// Real model slots: public/models/<slug>/motorcycle.glb (see src/modelManifest.ts). Missing file -> procedural bike.
+const modelUrl = (slug: string) => import.meta.env.BASE_URL + `models/${slug}/motorcycle.glb`
+const checks = new Map<string, Promise<boolean>>()
+function useRealModel(slug?: string) {
   const [ok, setOk] = useState(false)
   useEffect(() => {
-    modelCheck ??= fetch(MODEL_URL, { method: 'HEAD' }).then(r => r.ok && !(r.headers.get('content-type') ?? '').includes('html')).catch(() => false)
-    modelCheck.then(setOk)
-  }, [])
+    setOk(false); if (!slug) return
+    if (!checks.has(slug)) checks.set(slug, fetch(modelUrl(slug), { method: 'HEAD' }).then(r => r.ok && !(r.headers.get('content-type') ?? '').includes('html')).catch(() => false))
+    let live = true; checks.get(slug)!.then(v => live && setOk(v)); return () => { live = false }
+  }, [slug])
   return ok
 }
-function RealBike({ paint }: { paint: string }) {
-  const { scene } = useGLTF(MODEL_URL)
+function RealBike({ url, paint }: { url: string; paint: string }) {
+  const { scene } = useGLTF(url)
   const obj = useMemo(() => {
     const o = scene.clone(true); const size = new Box3().setFromObject(o).getSize(new Vector3())
     if (size.z > size.x) o.rotation.y = Math.PI / 2
@@ -129,34 +130,45 @@ function RealBike({ paint }: { paint: string }) {
     if (mat?.color && /paint|body|tank|fairing|plastic|colou?r/i.test(mat.name)) mat.color.set(paint) }) }, [obj, paint])
   return <primitive object={obj} />
 }
-export function BikeStage({ paint }: { paint: string }) {
-  const real = useRealModel()
+export function BikeStage({ paint, slug, reflect = false }: { paint: string; slug?: string; reflect?: boolean }) {
+  const real = useRealModel(slug)
   return <group position={[0, -0.62, 0]}>
-    {real ? <Suspense fallback={<Bike3D paint={paint} />}><RealBike paint={paint} /></Suspense> : <Bike3D paint={paint} />}
-    <mesh rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[3, 64]} /><meshStandardMaterial color="#111" roughness={0.6} metalness={0.2} /></mesh>
+    {real && slug ? <Suspense fallback={<Bike3D paint={paint} />}><RealBike url={modelUrl(slug)} paint={paint} /></Suspense> : <Bike3D paint={paint} />}
+    <mesh rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[3, 64]} />
+      {reflect ? <MeshReflectorMaterial resolution={512} blur={[300, 80]} mixBlur={1} mixStrength={6} roughness={0.85} depthScale={1} color="#151515" metalness={0.4} mirror={0.6} />
+        : <meshStandardMaterial color="#111" roughness={0.6} metalness={0.2} />}</mesh>
     <ContactShadows position={[0, 0.005, 0]} scale={4} blur={2.2} opacity={0.7} far={1.5} />
   </group>
 }
-export function StudioLights() {
+export type Preset = 'cinema' | 'showroom' | 'arena'
+export const PRESETS: Record<Preset, { label: string; bg: string; amb: number; key: number; rim: number; rimColor: string; top: number; reflect: boolean }> = {
+  cinema: { label: 'Dark cinema', bg: '#050505', amb: 0.08, key: 70, rim: 40, rimColor: '#ff5a00', top: 2, reflect: false },
+  showroom: { label: 'Showroom', bg: '#1b1b1d', amb: 0.45, key: 45, rim: 12, rimColor: '#ffd2b0', top: 4, reflect: true },
+  arena: { label: 'Racing arena', bg: '#140703', amb: 0.12, key: 55, rim: 80, rimColor: '#ff4400', top: 1.5, reflect: true },
+}
+export function StudioLights({ preset = 'cinema' }: { preset?: Preset }) {
+  const p = PRESETS[preset]
   return <>
-    <ambientLight intensity={0.15} />
-    <spotLight position={[2, 5, 3]} angle={0.5} penumbra={0.8} intensity={60} castShadow shadow-mapSize={[1024, 1024]} />
-    <spotLight position={[-3, 2, -2]} angle={0.6} penumbra={1} intensity={25} color="#ff6a1a" />
+    <ambientLight intensity={p.amb} />
+    <spotLight position={[2, 5, 3]} angle={0.5} penumbra={0.8} intensity={p.key} castShadow shadow-mapSize={[1024, 1024]} />
+    <spotLight position={[-3, 2, -2]} angle={0.6} penumbra={1} intensity={p.rim} color={p.rimColor} />
     <Environment resolution={256}>
-      <Lightformer form="rect" intensity={3} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[6, 2, 1]} />
+      <Lightformer form="rect" intensity={p.top} position={[0, 4, 0]} rotation-x={Math.PI / 2} scale={[6, 2, 1]} />
       <Lightformer form="rect" intensity={1.5} position={[4, 1, 2]} rotation-y={-Math.PI / 2} scale={[4, 1, 1]} />
-      <Lightformer form="rect" intensity={1.2} color="#ff6600" position={[-4, 1, -1]} rotation-y={Math.PI / 2} scale={[4, 0.5, 1]} />
+      <Lightformer form="rect" intensity={1.2} color={p.rimColor} position={[-4, 1, -1]} rotation-y={Math.PI / 2} scale={[4, 0.5, 1]} />
     </Environment>
   </>
 }
 
 const VIEWS: Record<string, V3> = { Side: [0, 0.6, 3.6], 'Front ¾': [2.6, 1.1, 2.4], 'Rear ¾': [-2.6, 1.2, 2.2], Top: [0.01, 3.8, 0.7] }
-function CameraRig({ goal, controls }: { goal: React.RefObject<Vector3 | null>; controls: React.RefObject<OC | null> }) {
+const HOME_T = new Vector3(0, -0.05, 0)
+function CameraRig({ goal, aim, controls }: { goal: React.RefObject<Vector3 | null>; aim: React.RefObject<Vector3 | null>; controls: React.RefObject<OC | null> }) {
   const { camera } = useThree()
   useFrame(() => {
-    if (!goal.current) return
-    camera.position.lerp(goal.current, 0.08); controls.current?.update()
-    if (camera.position.distanceTo(goal.current) < 0.02) goal.current = null
+    const c = controls.current
+    if (aim.current && c) { c.target.lerp(aim.current, 0.08); if (c.target.distanceTo(aim.current) < 0.005) aim.current = null }
+    if (goal.current) { camera.position.lerp(goal.current, 0.08); if (camera.position.distanceTo(goal.current) < 0.02) goal.current = null }
+    if (goal.current || aim.current) c?.update()
   })
   return null
 }
@@ -180,23 +192,33 @@ const SPOTS: Spot[] = [
   { id: 'brakes', pos: [0.72, 0.33, 0.16], title: 'Brakes', text: b => b.brakes },
   { id: 'tech', pos: [0.5, 1.12, 0.1], title: 'Electronics', text: b => b.electronics.join(' · ') },
   { id: 'tank', pos: [0.2, 1.04, 0.14], title: 'Fuel & weight', text: b => `Tank ${b.tank ?? 'not published'} · Weight ${b.weight ?? 'not published'}` },
+  { id: 'rear', pos: [-0.16, 0.62, 0.08], title: 'Rear suspension', text: b => b.suspension },
+  { id: 'seat', pos: [-0.25, 0.92, 0.12], title: 'Ergonomics', text: b => `Seat height ${b.seat ?? 'not published'}` },
 ]
 
 export default function Showroom3D({ bike }: { bike: Bike }) {
   const [colour, setColour] = useState(bike.colours[0]), [view, setView] = useState('Front ¾'), [spin, setSpin] = useState(false), [open, setOpen] = useState<string | null>(null)
-  const goal = useRef<Vector3 | null>(null), [z, setZ] = useState(0)
-  const pickView = (v: string) => { setView(v); goal.current = new Vector3(...VIEWS[v]) }
+  const goal = useRef<Vector3 | null>(null), aim = useRef<Vector3 | null>(null), [z, setZ] = useState(0), [preset, setPreset] = useState<Preset>('cinema'), box = useRef<HTMLDivElement>(null)
+  const pickView = (v: string) => { setView(v); goal.current = new Vector3(...VIEWS[v]); aim.current = HOME_T.clone() }
+  const reset = () => { pickView('Front ¾'); setOpen(null); setSpin(false); setColour(bike.colours[0]) }
+  const focus = (s: Spot) => { // fly the camera to the part, or back out when closing
+    if (open === s.id) { setOpen(null); pickView(view); return }
+    setOpen(s.id); setSpin(false); setView('')
+    const t = new Vector3(s.pos[0], s.pos[1] - 0.62, s.pos[2]); aim.current = t
+    goal.current = t.clone().add(new Vector3(s.pos[0] > 0 ? 0.9 : -0.9, 0.35, 1.3))
+  }
+  const full = () => document.fullscreenElement ? document.exitFullscreen() : box.current?.requestFullscreen?.()
   const controls = useRef<OC | null>(null), dots = useRef<(HTMLButtonElement | null)[]>([])
   useEffect(() => { setColour(bike.colours[0]); setOpen(null) }, [bike.slug])
   const zoom = (f: number) => { const c = controls.current; if (!c) return; goal.current = null; const cam = c.object; cam.position.sub(c.target).multiplyScalar(f).add(c.target); c.update(); setZ(Math.round(cam.position.distanceTo(c.target) * 100) / 100) }
   const spot = SPOTS.find(s => s.id === open)
-  return <div className="s3d">
+  return <div className="s3d" ref={box} style={{ background: PRESETS[preset].bg }}>
     <Canvas shadows dpr={[1, 1.75]} camera={{ position: VIEWS['Front ¾'], fov: 35 }} gl={{ antialias: true }}>
-      <color attach="background" args={['#0b0b0b']} /><fog attach="fog" args={['#0b0b0b', 6, 12]} />
-      <StudioLights />
-      <BikeStage paint={paintOf(colour)} />
+      <color attach="background" args={[PRESETS[preset].bg]} /><fog attach="fog" args={[PRESETS[preset].bg, 6, 12]} />
+      <StudioLights preset={preset} />
+      <BikeStage paint={paintOf(colour)} slug={bike.slug} reflect={PRESETS[preset].reflect} />
       <OrbitControls ref={controls} makeDefault enablePan={false} enableDamping minDistance={1.8} maxDistance={5.5} maxPolarAngle={Math.PI / 2 - 0.05} target={[0, -0.05, 0]} autoRotate={spin} autoRotateSpeed={1.2} />
-      <CameraRig goal={goal} controls={controls} />
+      <CameraRig goal={goal} aim={aim} controls={controls} />
       <Projector dots={dots} />
     </Canvas>
     <div className="s3d-ui">
@@ -205,10 +227,13 @@ export default function Showroom3D({ bike }: { bike: Bike }) {
         <button aria-label="Zoom in" onClick={() => zoom(0.85)}><ZoomIn size={18} /></button>
         <button aria-label="Zoom out" onClick={() => zoom(1.18)}><ZoomOut size={18} /></button>
         <button aria-label="Auto-rotate" aria-pressed={spin} className={spin ? 'on' : ''} onClick={() => setSpin(!spin)}><RotateCw size={18} /></button>
+        <button aria-label="Reset view" onClick={reset}><RotateCcw size={18} /></button>
+        <button aria-label="Full screen" onClick={full}><Maximize size={18} /></button>
       </div>
+      <div className="presets" role="group" aria-label="Lighting">{(Object.keys(PRESETS) as Preset[]).map(k => <button key={k} className={k === preset ? 'on' : ''} aria-pressed={k === preset} onClick={() => setPreset(k)}>{PRESETS[k].label}</button>)}</div>
       <div className="swatches" role="group" aria-label="Colour">{bike.colours.map(c => <button key={c} title={c} aria-label={c} aria-pressed={c === colour} className={c === colour ? 'on' : ''} style={{ background: paintOf(c) }} onClick={() => setColour(c)} />)}<span>{colour}</span></div>
-      {SPOTS.map((s, i) => <button key={s.id} ref={el => { dots.current[i] = el }} className={'hs' + (open === s.id ? ' on' : '')} aria-label={s.title + ' details'} aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />)}
-      {spot && <div className="hs-card" role="status"><b>{spot.title}</b><p>{spot.text(bike)}</p></div>}
+      {SPOTS.map((s, i) => <button key={s.id} ref={el => { dots.current[i] = el }} className={'hs' + (open === s.id ? ' on' : '')} aria-label={s.title + ' details'} aria-expanded={open === s.id} onClick={() => focus(s)} />)}
+      {spot && <div className="hs-card" role="status"><b>{spot.title}</b><p>{spot.text(bike)}</p><button className="back" onClick={() => focus(spot)}>Back to showroom</button></div>}
       <p className="s3d-note">Stylised 3D study, not an exact model. Drag to rotate · tap the dots for specs</p>
     </div>
   </div>

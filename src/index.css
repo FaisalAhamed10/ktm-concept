@@ -90,3 +90,6 @@ input[type=range]{padding:0;accent-color:var(--o)}[aria-invalid=true]{border-col
 .story-note{position:absolute;left:5vw;bottom:1rem;font-size:.72rem;color:var(--g)}
 @media(max-width:800px){.story-copy{top:auto;bottom:3.5rem;transform:none}.chap{top:auto;bottom:0;transform:translateY(30px)}.chap.on{transform:none}
 .story:after{content:'';position:absolute;inset:50% 0 0;background:linear-gradient(transparent,rgba(8,8,8,.92));pointer-events:none}.story-copy,.story-note{z-index:1}}
+.presets{top:3.6rem;left:1rem;display:flex;flex-wrap:wrap;gap:.35rem}.presets button{background:rgba(8,8,8,.7);border:1px solid #333;color:#aaa;padding:.35rem .7rem;font-size:.75rem}.presets .on{border-color:var(--o);color:#fff}
+.hs-card .back{margin-top:.6rem;background:none;border:0;border-bottom:1px solid var(--o);color:var(--o);padding:0;font-size:.8rem}
+.s3d:fullscreen{width:100vw;height:100vh}
