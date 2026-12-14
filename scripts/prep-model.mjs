@@ -27,6 +27,6 @@ if (extname(src).toLowerCase() === '.fbx') {
   input = tmp
 }
 console.log('Optimising…')
-run('npx', ['gltf-transform', 'optimize', input, out, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '2048'])
+run('npx', ['gltf-transform', 'optimize', input, out, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '2048', '--palette', 'false', '--simplify', 'false'])
 if (existsSync(tmp)) rmSync(tmp)
 console.log(`Done: public/models/${slug}/motorcycle.glb (${(statSync(out).size / 1048576).toFixed(1)} MB)`)

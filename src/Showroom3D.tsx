@@ -115,10 +115,13 @@ function useRealModel(slug?: string) {
   }, [slug])
   return ok
 }
-function RealBike({ url, paint }: { url: string; paint: string }) {
+function RealBike({ url, paint, fit = true }: { url: string; paint: string; fit?: boolean }) {
   const { scene } = useGLTF(url)
   const obj = useMemo(() => {
-    const o = scene.clone(true); const size = new Box3().setFromObject(o).getSize(new Vector3())
+    const o = scene.clone(true)
+    o.traverse(m => { const mm = m as Mesh; if (mm.isMesh) { mm.material = (mm.material as MeshStandardMaterial).clone(); m.castShadow = true; m.receiveShadow = true } })
+    if (!fit) return o // the default model is authored in the site's own coordinates
+    const size = new Box3().setFromObject(o).getSize(new Vector3())
     if (size.z > size.x) o.rotation.y = Math.PI / 2
     o.scale.setScalar(1.95 / Math.max(size.x, size.z)); o.updateMatrixWorld(true)
     const b = new Box3().setFromObject(o), c = b.getCenter(new Vector3())
@@ -131,9 +134,10 @@ function RealBike({ url, paint }: { url: string; paint: string }) {
   return <primitive object={obj} />
 }
 export function BikeStage({ paint, slug, reflect = false }: { paint: string; slug?: string; reflect?: boolean }) {
-  const real = useRealModel(slug)
+  const real = useRealModel(slug), base = useRealModel('default') // per-bike licensed model > shared Blender model > procedural
+  const bike = real && slug ? <RealBike url={modelUrl(slug)} paint={paint} /> : base ? <RealBike url={modelUrl('default')} paint={paint} fit={false} /> : null
   return <group position={[0, -0.62, 0]}>
-    {real && slug ? <Suspense fallback={<Bike3D paint={paint} />}><RealBike url={modelUrl(slug)} paint={paint} /></Suspense> : <Bike3D paint={paint} />}
+    {bike ? <Suspense fallback={<Bike3D paint={paint} />}>{bike}</Suspense> : <Bike3D paint={paint} />}
     <mesh rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[3, 64]} />
       {reflect ? <MeshReflectorMaterial resolution={512} blur={[300, 80]} mixBlur={1} mixStrength={6} roughness={0.85} depthScale={1} color="#151515" metalness={0.4} mirror={0.6} />
         : <meshStandardMaterial color="#111" roughness={0.6} metalness={0.2} />}</mesh>
